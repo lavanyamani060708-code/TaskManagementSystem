@@ -1,0 +1,89 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Task Management System</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <header>
+            <h1>Task Management System</h1>
+            <p>Organize your work and manage your daily tasks</p>
+        </header>
+
+        <section class="task-form">
+
+            <h2 id="formHeading">Add New Task</h2>
+
+            <input
+                type="text"
+                id="title"
+                placeholder="Enter task title"
+            >
+
+            <textarea
+                id="description"
+                placeholder="Enter task description"
+            ></textarea>
+
+            <select id="priority">
+                <option value="Low">Low Priority</option>
+                <option value="Medium">Medium Priority</option>
+                <option value="High">High Priority</option>
+            </select>
+
+            <select id="status">
+                <option value="Pending">Pending</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Completed">Completed</option>
+            </select>
+
+            <button id="addTaskBtn">Add Task</button>
+
+            <button id="cancelEditBtn" class="cancel-btn" hidden>
+                Cancel Edit
+            </button>
+
+        </section>
+
+        <section class="tasks-section">
+
+            <h2>My Tasks</h2>
+
+            <div class="task-summary">
+                <div class="summary-card">
+                    <h3 id="totalTasks">0</h3>
+                    <p>Total Tasks</p>
+                </div>
+
+                <div class="summary-card">
+                    <h3 id="pendingTasks">0</h3>
+                    <p>Pending</p>
+                </div>
+
+                <div class="summary-card">
+                    <h3 id="completedTasks">0</h3>
+                    <p>Completed</p>
+                </div>
+            </div>
+
+            <div id="taskList">
+                <p>No tasks available</p>
+            </div>
+
+        </section>
+
+    </div>
+
+    <script src="script.js"></script>
+
+</body>
+</html>
