@@ -4,86 +4,203 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Task Management System</title>
-
+    <title>TaskFlow | Task Management</title>
     <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
-
 <body>
 
-    <div class="container">
+<div class="app-container">
 
-        <header>
-            <h1>Task Management System</h1>
-            <p>Organize your work and manage your daily tasks</p>
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">T</div>
+            <span>TaskFlow<span class="brand-dot">.</span></span>
+        </div>
+
+        <div class="nav-label">WORKSPACE</div>
+
+        <nav>
+            <a href="#" class="nav-item active" data-filter="all">▦ Overview</a>
+            <a href="#" class="nav-item" data-filter="Pending">◷ Pending Tasks</a>
+            <a href="#" class="nav-item" data-filter="In Progress">◉ In Progress</a>
+            <a href="#" class="nav-item" data-filter="Completed">✓ Completed</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="help-card">
+                <div class="help-icon">✦</div>
+                <h3>Stay productive!</h3>
+                <p>Small progress every day leads to big results.</p>
+            </div>
+            <p class="sidebar-footer">© 2026 TaskFlow</p>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <p class="date-text" id="currentDate">Loading date...</p>
+                <h1>My Workspace</h1>
+                <p class="subtitle">Manage your tasks and make every day count.</p>
+            </div>
+
+            <button class="primary-btn" id="openTaskBtn">＋ Create Task</button>
         </header>
 
-        <section class="task-form">
+        <section class="welcome-banner">
+            <div>
+                <p class="welcome-small">YOUR PRODUCTIVITY SPACE</p>
+                <h2>Make today productive.</h2>
+                <p>Organize your work, track your progress and achieve your goals.</p>
+            </div>
+            <div class="banner-art">✦</div>
+        </section>
 
-            <h2 id="formHeading">Add New Task</h2>
+        <section class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span>Total Tasks</span>
+                    <div class="stat-icon purple">▦</div>
+                </div>
+                <h2 id="totalTasks">0</h2>
+                <p>All your tasks</p>
+            </div>
 
-            <input
-                type="text"
-                id="title"
-                placeholder="Enter task title"
-            >
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span>Pending</span>
+                    <div class="stat-icon orange">◷</div>
+                </div>
+                <h2 id="pendingTasks">0</h2>
+                <p>Waiting to start</p>
+            </div>
 
-            <textarea
-                id="description"
-                placeholder="Enter task description"
-            ></textarea>
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span>In Progress</span>
+                    <div class="stat-icon blue">◉</div>
+                </div>
+                <h2 id="progressTasks">0</h2>
+                <p>Currently working</p>
+            </div>
 
-            <select id="priority">
-                <option value="Low">Low Priority</option>
-                <option value="Medium">Medium Priority</option>
-                <option value="High">High Priority</option>
-            </select>
+            <div class="stat-card">
+                <div class="stat-top">
+                    <span>Completed</span>
+                    <div class="stat-icon green">✓</div>
+                </div>
+                <h2 id="completedTasks">0</h2>
+                <p>Successfully finished</p>
+            </div>
+        </section>
 
-            <select id="status">
-                <option value="Pending">Pending</option>
-                <option value="In Progress">In Progress</option>
-                <option value="Completed">Completed</option>
-            </select>
+        <section class="progress-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Overall Progress</h2>
+                    <p>Track your task completion</p>
+                </div>
+                <strong id="progressPercent">0%</strong>
+            </div>
 
-            <button id="addTaskBtn">Add Task</button>
-
-            <button id="cancelEditBtn" class="cancel-btn" hidden>
-                Cancel Edit
-            </button>
-
+            <div class="progress-track">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
         </section>
 
         <section class="tasks-section">
-
-            <h2>My Tasks</h2>
-
-            <div class="task-summary">
-                <div class="summary-card">
-                    <h3 id="totalTasks">0</h3>
-                    <p>Total Tasks</p>
-                </div>
-
-                <div class="summary-card">
-                    <h3 id="pendingTasks">0</h3>
-                    <p>Pending</p>
-                </div>
-
-                <div class="summary-card">
-                    <h3 id="completedTasks">0</h3>
-                    <p>Completed</p>
+            <div class="tasks-heading">
+                <div>
+                    <h2>My Tasks</h2>
+                    <p>Keep everything organized in one place.</p>
                 </div>
             </div>
 
-            <div id="taskList">
-                <p>No tasks available</p>
+            <div class="toolbar">
+                <div class="search-box">
+                    <span>⌕</span>
+                    <input type="text" id="searchInput" placeholder="Search tasks...">
+                </div>
+
+                <select id="statusFilter">
+                    <option value="all">All Status</option>
+                    <option value="Pending">Pending</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Completed">Completed</option>
+                </select>
+
+                <select id="priorityFilter">
+                    <option value="all">All Priority</option>
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                </select>
             </div>
 
+            <div class="task-list" id="taskList">
+                <div class="loading">Loading your tasks...</div>
+            </div>
         </section>
 
+    </main>
+</div>
+
+<!-- CREATE / EDIT TASK MODAL -->
+<div class="modal-overlay" id="taskModal">
+    <div class="modal">
+
+        <div class="modal-header">
+            <div>
+                <h2 id="modalTitle">Create New Task</h2>
+                <p>Fill in your task details below.</p>
+            </div>
+            <button class="close-btn" id="closeModal">×</button>
+        </div>
+
+        <form id="taskForm">
+
+            <label>Task Title *</label>
+            <input type="text" id="title" placeholder="Enter task title" required>
+
+            <label>Description</label>
+            <textarea id="description" placeholder="Describe your task..."></textarea>
+
+            <div class="form-row">
+                <div>
+                    <label>Priority</label>
+                    <select id="priority">
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+                        <option value="Low">Low</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label>Status</label>
+                    <select id="status">
+                        <option value="Pending">Pending</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Completed">Completed</option>
+                    </select>
+                </div>
+            </div>
+
+            <label>Due Date</label>
+            <input type="date" id="dueDate">
+
+            <div class="modal-actions">
+                <button type="button" class="cancel-btn" id="cancelEditBtn">Cancel</button>
+                <button type="submit" class="primary-btn" id="addTaskBtn">Create Task</button>
+            </div>
+
+        </form>
     </div>
+</div>
 
-    <script src="script.js"></script>
+<div class="toast" id="toast"></div>
 
+<script src="script.js"></script>
 </body>
 </html>

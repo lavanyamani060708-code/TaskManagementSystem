@@ -2,39 +2,42 @@
 const API_URL = "http://localhost:5000/api/tasks";
 
 const taskList = document.getElementById("taskList");
-const addTaskBtn = document.getElementById("addTaskBtn");
-const cancelEditBtn = document.getElementById("cancelEditBtn");
+const taskForm = document.getElementById("taskForm");
+const taskModal = document.getElementById("taskModal");
 
-let editingTaskId = null;
 let tasks = [];
+let editingTaskId = null;
+let activeFilter = "all";
+let toastTimer;
 
-function getToken() {
-    let token = localStorage.getItem("token");
+const titleInput = document.getElementById("title");
+const descriptionInput = document.getElementById("description");
+const priorityInput = document.getElementById("priority");
+const statusInput = document.getElementById("status");
+const dueDateInput = document.getElementById("dueDate");
 
-    if (!token) {
-        token = prompt("Enter your Bearer Token:");
+// DISPLAY TODAY'S DATE
+function displayCurrentDate() {
+    const dateElement = document.getElementById("currentDate");
 
-        if (token) {
-            token = token.replace(/^Bearer\s+/i, "").trim();
-            localStorage.setItem("token", token);
-        }
-    }
+    const today = new Date();
 
-    return token;
+    dateElement.textContent = today.toLocaleDateString("en-IN", {
+        weekday: "long",
+        day: "2-digit",
+        month: "long",
+        year: "numeric"
+    });
 }
 
+displayCurrentDate();
+
+// API REQUEST WITHOUT LOGIN
 async function apiRequest(url, options = {}) {
-    const token = getToken();
-
-    if (!token) {
-        throw new Error("Authentication token required");
-    }
-
     const response = await fetch(url, {
         ...options,
         headers: {
             "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`,
             ...options.headers
         }
     });
@@ -48,95 +51,228 @@ async function apiRequest(url, options = {}) {
     return data;
 }
 
+// LOAD TASKS
 async function loadTasks() {
     try {
         const data = await apiRequest(API_URL);
 
         tasks = data.tasks || [];
 
-        displayTasks();
-        updateSummary();
+        renderTasks();
+        updateDashboard();
 
     } catch (error) {
-        taskList.textContent = error.message;
+        taskList.innerHTML = `
+            <div class="empty-state">
+                <strong>Unable to load tasks</strong>
+                ${escapeHTML(error.message)}
+                <p>Check your backend connection.</p>
+            </div>
+        `;
+
         console.error(error);
     }
 }
 
-function displayTasks() {
-    taskList.innerHTML = "";
+// DASHBOARD STATISTICS
+function updateDashboard() {
+    const total = tasks.length;
 
-    if (tasks.length === 0) {
-        taskList.innerHTML = "<p>No tasks available</p>";
-        return;
-    }
+    const pending = tasks.filter(
+        task => task.status === "Pending"
+    ).length;
 
-    tasks.forEach(task => {
-        const card = document.createElement("div");
-        card.className = "task-card";
+    const progress = tasks.filter(
+        task => task.status === "In Progress"
+    ).length;
 
-        const title = document.createElement("h3");
-        title.textContent = task.title;
+    const completed = tasks.filter(
+        task => task.status === "Completed"
+    ).length;
 
-        const description = document.createElement("p");
-        description.textContent =
-            "Description: " + (task.description || "No description");
+    document.getElementById("totalTasks").textContent = total;
+    document.getElementById("pendingTasks").textContent = pending;
+    document.getElementById("progressTasks").textContent = progress;
+    document.getElementById("completedTasks").textContent = completed;
 
-        const priority = document.createElement("p");
-        priority.className = "priority";
-        priority.textContent = "Priority: " + task.priority;
+    const percent = total
+        ? Math.round((completed / total) * 100)
+        : 0;
 
-        const status = document.createElement("p");
-        status.textContent = "Status: " + (task.status || "Pending");
+    document.getElementById("progressPercent").textContent =
+        percent + "%";
 
-        const actions = document.createElement("div");
-        actions.className = "task-actions";
+    document.getElementById("progressFill").style.width =
+        percent + "%";
+}
 
-        const editButton = document.createElement("button");
-        editButton.textContent = "Edit";
-        editButton.className = "edit-btn";
-        editButton.addEventListener("click", () => editTask(task));
+// FORMAT DUE DATE
+function formatDueDate(dateValue) {
+    if (!dateValue) return "";
 
-        const deleteButton = document.createElement("button");
-        deleteButton.textContent = "Delete";
-        deleteButton.className = "delete-btn";
-        deleteButton.addEventListener("click", () => deleteTask(task._id));
+    const date = new Date(dateValue);
 
-        actions.append(editButton, deleteButton);
+    if (Number.isNaN(date.getTime())) return "";
 
-        card.append(title, description, priority, status, actions);
-
-        taskList.appendChild(card);
+    return date.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC"
     });
 }
 
-function updateSummary() {
-    document.getElementById("totalTasks").textContent = tasks.length;
+// RENDER TASKS
+function renderTasks() {
+    const search = document.getElementById("searchInput")
+        .value.toLowerCase();
 
-    document.getElementById("pendingTasks").textContent =
-        tasks.filter(task => task.status === "Pending").length;
+    const statusFilter =
+        document.getElementById("statusFilter").value;
 
-    document.getElementById("completedTasks").textContent =
-        tasks.filter(task => task.status === "Completed").length;
-}
+    const priorityFilter =
+        document.getElementById("priorityFilter").value;
 
-async function saveTask() {
-    const title = document.getElementById("title").value.trim();
-    const description = document.getElementById("description").value.trim();
-    const priority = document.getElementById("priority").value;
-    const status = document.getElementById("status").value;
+    const filtered = tasks.filter(task => {
+        const matchesSearch =
+            (task.title || "").toLowerCase().includes(search) ||
+            (task.description || "").toLowerCase().includes(search);
 
-    if (!title) {
-        alert("Please enter task title");
+        const matchesSidebar =
+            activeFilter === "all" ||
+            task.status === activeFilter;
+
+        const matchesStatus =
+            statusFilter === "all" ||
+            task.status === statusFilter;
+
+        const matchesPriority =
+            priorityFilter === "all" ||
+            task.priority === priorityFilter;
+
+        return matchesSearch &&
+            matchesSidebar &&
+            matchesStatus &&
+            matchesPriority;
+    });
+
+    if (!filtered.length) {
+        taskList.innerHTML = `
+            <div class="empty-state">
+                <strong>No tasks found</strong>
+                Create a new task or change your filters.
+            </div>
+        `;
         return;
     }
 
+    taskList.innerHTML = filtered.map(task => `
+        <div class="task-card">
+            <div class="task-info">
+                <h3>${escapeHTML(task.title)}</h3>
+
+                <p>${escapeHTML(
+                    task.description || "No description added"
+                )}</p>
+
+                ${task.dueDate ? `
+                    <div class="task-date">
+                        📅 Due: ${escapeHTML(formatDueDate(task.dueDate))}
+                    </div>
+                ` : ""}
+
+                <div class="task-meta">
+                    <span class="tag ${statusClass(task.status)}">
+                        ${escapeHTML(task.status || "Pending")}
+                    </span>
+
+                    <span class="tag ${priorityClass(task.priority)}">
+                        ${escapeHTML(task.priority || "Medium")} Priority
+                    </span>
+                </div>
+            </div>
+
+            <div class="task-actions">
+                <button class="action-btn"
+                    data-action="edit"
+                    data-id="${escapeHTML(task._id)}">✎ Edit</button>
+
+                <button class="action-btn delete-btn"
+                    data-action="delete"
+                    data-id="${escapeHTML(task._id)}">✕ Delete</button>
+            </div>
+        </div>
+    `).join("");
+}
+
+// CSS CLASS HELPERS
+function statusClass(status) {
+    return {
+        "Pending": "status-pending",
+        "In Progress": "status-in-progress",
+        "Completed": "status-completed"
+    }[status] || "status-pending";
+}
+
+function priorityClass(priority) {
+    return {
+        "High": "priority-high",
+        "Medium": "priority-medium",
+        "Low": "priority-low"
+    }[priority] || "priority-medium";
+}
+
+// HTML ESCAPE
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[char]);
+}
+
+// MODAL
+function openModal() {
+    taskModal.classList.add("show");
+}
+
+function resetForm() {
+    taskForm.reset();
+    editingTaskId = null;
+
+    document.getElementById("modalTitle").textContent =
+        "Create New Task";
+
+    document.getElementById("addTaskBtn").textContent =
+        "Create Task";
+}
+
+function closeModal() {
+    taskModal.classList.remove("show");
+    resetForm();
+}
+
+// CREATE / UPDATE TASK
+taskForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
     const taskData = {
-        title,
-        description,
-        priority,
-        status
+        title: titleInput.value.trim(),
+        description: descriptionInput.value.trim(),
+        priority: priorityInput.value,
+        status: statusInput.value,
+        dueDate: dueDateInput.value || null
     };
+
+    if (!taskData.title) {
+        showToast("Please enter a task title");
+        return;
+    }
+
+    const button = document.getElementById("addTaskBtn");
+    button.disabled = true;
 
     try {
         if (editingTaskId) {
@@ -145,50 +281,59 @@ async function saveTask() {
                 body: JSON.stringify(taskData)
             });
 
-            alert("Task updated successfully!");
-
+            showToast("Task updated successfully!");
         } else {
             await apiRequest(API_URL, {
                 method: "POST",
                 body: JSON.stringify(taskData)
             });
 
-            alert("Task added successfully!");
+            showToast("Task created successfully!");
         }
 
-        resetForm();
+        closeModal();
         await loadTasks();
 
     } catch (error) {
-        alert(error.message);
-        console.error(error);
+        showToast(error.message);
+    } finally {
+        button.disabled = false;
     }
-}
+});
 
-function editTask(task) {
-    editingTaskId = task._id;
-
-    document.getElementById("title").value = task.title || "";
-    document.getElementById("description").value = task.description || "";
-    document.getElementById("priority").value = task.priority || "Low";
-    document.getElementById("status").value = task.status || "Pending";
-
-    document.getElementById("formHeading").textContent = "Update Task";
-    addTaskBtn.textContent = "Update Task";
-    cancelEditBtn.hidden = false;
-
-    window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-    });
-}
-
-async function deleteTask(id) {
-    const confirmDelete = confirm(
-        "Are you sure you want to delete this task?"
+// EDIT TASK
+function editTask(id) {
+    const task = tasks.find(
+        item => String(item._id) === String(id)
     );
 
-    if (!confirmDelete) {
+    if (!task) return;
+
+    editingTaskId = id;
+
+    titleInput.value = task.title || "";
+    descriptionInput.value = task.description || "";
+    priorityInput.value = task.priority || "Medium";
+    statusInput.value = task.status || "Pending";
+
+    if (task.dueDate) {
+        dueDateInput.value = task.dueDate.substring(0, 10);
+    } else {
+        dueDateInput.value = "";
+    }
+
+    document.getElementById("modalTitle").textContent =
+        "Edit Task";
+
+    document.getElementById("addTaskBtn").textContent =
+        "Save Changes";
+
+    openModal();
+}
+
+// DELETE TASK
+async function deleteTask(id) {
+    if (!confirm("Are you sure you want to delete this task?")) {
         return;
     }
 
@@ -197,31 +342,92 @@ async function deleteTask(id) {
             method: "DELETE"
         });
 
-        alert("Task deleted successfully!");
-
+        showToast("Task deleted successfully!");
         await loadTasks();
 
     } catch (error) {
-        alert(error.message);
-        console.error(error);
+        showToast(error.message);
     }
 }
 
-function resetForm() {
-    editingTaskId = null;
+// TASK BUTTON EVENTS
+taskList.addEventListener("click", event => {
+    const button = event.target.closest("button[data-action]");
 
-    document.getElementById("title").value = "";
-    document.getElementById("description").value = "";
-    document.getElementById("priority").value = "Low";
-    document.getElementById("status").value = "Pending";
+    if (!button) return;
 
-    document.getElementById("formHeading").textContent = "Add New Task";
-    addTaskBtn.textContent = "Add Task";
-    cancelEditBtn.hidden = true;
+    const id = button.dataset.id;
+
+    if (button.dataset.action === "edit") {
+        editTask(id);
+    }
+
+    if (button.dataset.action === "delete") {
+        deleteTask(id);
+    }
+});
+
+// SEARCH AND FILTER
+document.getElementById("searchInput")
+    .addEventListener("input", renderTasks);
+
+document.getElementById("statusFilter")
+    .addEventListener("change", renderTasks);
+
+document.getElementById("priorityFilter")
+    .addEventListener("change", renderTasks);
+
+// SIDEBAR FILTER
+document.querySelectorAll(".nav-item").forEach(item => {
+    item.addEventListener("click", event => {
+        event.preventDefault();
+
+        document.querySelectorAll(".nav-item").forEach(nav => {
+            nav.classList.remove("active");
+        });
+
+        item.classList.add("active");
+
+        activeFilter = item.dataset.filter;
+
+        document.getElementById("statusFilter").value = "all";
+
+        renderTasks();
+    });
+});
+
+// MODAL BUTTONS
+document.getElementById("openTaskBtn")
+    .addEventListener("click", () => {
+        resetForm();
+        openModal();
+    });
+
+document.getElementById("closeModal")
+    .addEventListener("click", closeModal);
+
+document.getElementById("cancelEditBtn")
+    .addEventListener("click", closeModal);
+
+taskModal.addEventListener("click", event => {
+    if (event.target === taskModal) {
+        closeModal();
+    }
+});
+
+// TOAST
+function showToast(message) {
+    const toast = document.getElementById("toast");
+
+    toast.textContent = message;
+    toast.classList.add("show");
+
+    clearTimeout(toastTimer);
+
+    toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+    }, 2500);
 }
 
-addTaskBtn.addEventListener("click", saveTask);
-
-cancelEditBtn.addEventListener("click", resetForm);
-
+// INITIALIZE
 loadTasks();
